@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GraphLab — Officina Creativa delle Funzioni</title>
+  <meta name="description" content="App web interattiva e creativa per esplorare e giocare con le trasformazioni dei grafici delle funzioni matematiche." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b1120;
+      --content: #0f172a;
+      --card: #111c33;
+      --border: #24324d;
+      --card-border: #1e2a42;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --chart-1: #38bdf8;
+      --chart-2: #34d399;
+      --chart-3: #fbbf24;
+      --chart-4: #fb7185;
+      --chart-5: #22d3ee;
+      --chart-6: #f472b6;
+    }
+
+    html.light {
+      --background: #f4f7fb;
+      --content: #ffffff;
+      --card: #ffffff;
+      --border: #dce4f0;
+      --card-border: #e6ecf5;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #0284c7;
+      --primary-foreground: #ffffff;
+      --secondary: #e8eff8;
+      --secondary-foreground: #0f172a;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #0284c7;
+      --chart-2: #059669;
+      --chart-3: #d97706;
+      --chart-4: #e11d48;
+      --chart-5: #0891b2;
+      --chart-6: #db2777;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    /* Custom sleek range slider */
+    input[type="range"].gl-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].gl-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].gl-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].gl-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      transition: transform 0.12s ease;
+    }
+
+    /* Subtle scrollbar for panels */
+    .gl-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .gl-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .gl-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    /* Block entrance animation */
+    @keyframes glPopIn {
+      0% { opacity: 0; transform: translateY(6px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .gl-pop {
+      animation: glPopIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes glPulseGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .gl-win-pulse {
+      animation: glPulseGlow 1.1s ease-in-out infinite;
+    }
+
+    .gl-canvas-wrap {
+      touch-action: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-[var(--card)] border-b border-[var(--border)] px-3 sm:px-5 py-2.5">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0 shadow-sm" aria-hidden="true">
+            ƒx
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight truncate">
+              GraphLab
+            </h1>
+            <p class="text-xs text-[var(--muted-foreground)] leading-tight hidden sm:block">
+              Gioca, trasforma e modella i grafici delle funzioni
+            </p>
+          </div>
+        </div>
+
+        <!-- Mode Switcher -->
+        <nav class="flex items-center bg-[var(--background)] p-1 rounded-lg border border-[var(--border)] text-xs font-medium" aria-label="Modalità">
+          <button id="btn-mode-sandbox" type="button" class="px-3 py-1.5 rounded-md transition-colors cursor-pointer">
+            Laboratorio
+          </button>
+          <button id="btn-mode-game" type="button" class="px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5">
+            <span>Sfide</span>
+            <span id="badge-stars" class="px-1.5 py-0.5 rounded-full text-xs font-mono tabular-nums bg-[var(--secondary)] text-[var(--secondary-foreground)]">0/8</span>
+          </button>
+        </nav>
+
+        <!-- Quick Actions -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-surprise" type="button" title="Carica una combinazione creativa" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 transition cursor-pointer flex items-center gap-1">
+            <span>✦</span>
+            <span class="hidden sm:inline">Sorprendimi</span>
+          </button>
+          <button id="btn-theme" type="button" title="Cambia tema chiaro/scuro" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            ☀️
+          </button>
+          <button id="btn-sound" type="button" title="Attiva/Disattiva suoni" aria-pressed="true" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            🔊
+          </button>
+          <button id="btn-reset" type="button" title="Rimuovi tutte le trasformazioni" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            Reset
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">
+      <!-- LEFT: Graph Stage + Formula + Base Selector -->
+      <section class="flex flex-col gap-3 min-w-0">
+        <!-- Challenge Banner (Visible only in Game mode) -->
+        <div id="challenge-bar" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="ch-level-pill" class="px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">
+                Livello 1
+              </span>
+              <h2 id="ch-title" class="text-sm font-semibold truncate">Il Trampolino</h2>
+              <span id="ch-done-badge" class="hidden text-xs font-medium text-[var(--success)]">★ Completata</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-ch-prev" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--secondary)] cursor-pointer" title="Sfida precedente">←</button>
+              <div id="ch-dots" class="flex items-center gap-1 px-1"></div>
+              <button id="btn-ch-next" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--secondary)] cursor-pointer" title="Sfida successiva">→</button>
+            </div>
+          </div>
+
+          <p id="ch-desc" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex-1 min-w-[160px]">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-[var(--muted-foreground)]">Precisione rispetto all'obiettivo</span>
+                <span id="ch-score-text" class="font-mono font-semibold tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+                <div id="ch-score-bar" class="h-full rounded-full transition-all duration-150" style="width: 0%; background: var(--primary);"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="btn-ch-hint" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+                💡 Suggerimento
+              </button>
+              <button id="btn-ch-next-win" type="button" class="hidden gl-win-pulse px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--success)] text-[var(--primary-foreground)] cursor-pointer">
+                Prossima Sfida →
+              </button>
+            </div>
+          </div>
+
+          <div id="ch-hint-box" class="hidden text-xs px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"></div>
+        </div>
+
+        <!-- Formula Ribbon + Live Insight -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-baseline gap-2 min-w-0 flex-1 overflow-x-auto gl-scroll pb-0.5">
+              <span class="text-xs font-medium text-[var(--muted-foreground)] shrink-0">g(x) =</span>
+              <code id="formula-display" class="text-sm sm:text-base font-mono font-semibold text-[var(--foreground)] whitespace-nowrap">sin(x)</code>
+            </div>
+            <div id="probe-readout" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">
+              Passa sul grafico per esplorare
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--card-border)]">
+            <p id="insight-text" class="text-xs text-[var(--muted-foreground)] leading-snug">
+              Scegli una funzione di partenza e aggiungi un blocco magico a destra per vedere la curva trasformarsi dal vivo!
+            </p>
+            <button id="btn-sonify" type="button" title="Ascolta la forma del grafico come melodia" class="shrink-0 px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              ♪ Ascolta
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Canvas Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col">
+          <!-- Canvas Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--card-border)] text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-play-anim" type="button" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer flex items-center gap-1">
+                <span id="play-icon">▶</span>
+                <span>Anima</span>
+              </button>
+              <button id="btn-surfer" type="button" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer flex items-center gap-1" title="Fai correre una pallina luminosa lungo la curva">
+                <span>●</span>
+                <span>Surfer</span>
+              </button>
+              <button id="btn-ghost" type="button" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] transition cursor-pointer" title="Mostra o nascondi la funzione originale tratteggiata">
+                Fantasma f₀
+              </button>
+              <button id="btn-pi-grid" type="button" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer" title="Alterna scala numerica e scala in multipli di π">
+                Scala π
+              </button>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btn-zoom-out" type="button" class="w-7 h-7 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer font-mono" title="Riduci zoom">−</button>
+              <button id="btn-zoom-reset" type="button" class="px-2 h-7 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer text-xs" title="Centra vista">1:1</button>
+              <button id="btn-zoom-in" type="button" class="w-7 h-7 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer font-mono" title="Aumenta zoom">+</button>
+            </div>
+          </div>
+
+          <!-- Canvas Container -->
+          <div id="canvas-wrap" class="gl-canvas-wrap relative w-full h-[360px] sm:h-[460px] lg:h-[520px] bg-[var(--background)]">
+            <canvas id="graph-canvas" class="block w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- Floating Legend -->
+            <div class="pointer-events-none absolute left-3 bottom-3 flex flex-wrap items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)]/90 border border-[var(--border)] text-xs backdrop-blur-sm">
+              <span class="flex items-center gap-1.5">
+                <span id="legend-main-dot" class="w-3 h-1 rounded-full inline-block"></span>
+                <span class="font-medium">g(x)</span>
+              </span>
+              <span id="legend-ghost" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                <span class="w-3 border-t-2 border-dashed border-[var(--muted-foreground)] inline-block"></span>
+                <span>f₀(x)</span>
+              </span>
+              <span id="legend-target" class="hidden items-center gap-1.5">
+                <span id="legend-target-dot" class="w-3 border-t-2 border-dashed inline-block"></span>
+                <span class="font-medium">Obiettivo</span>
+              </span>
+            </div>
+
+            <!-- Hover Step Preview Pill -->
+            <div id="hover-step-pill" class="hidden pointer-events-none absolute right-3 top-3 px-2.5 py-1 rounded-lg bg-[var(--card)]/95 border border-[var(--border)] text-xs font-medium shadow-sm">
+              Anteprima passo
+            </div>
+          </div>
+        </div>
+
+        <!-- Base Function Picker & Recipes -->
+        <div id="base-picker-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              1. Funzione di Partenza f₀(x)
+            </h2>
+            <span id="base-lock-note" class="hidden text-xs text-[var(--muted-foreground)]">
+              Bloccata per questa sfida
+            </span>
+          </div>
+          <div id="base-fn-grid" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- Creative Presets (hidden in Game mode) -->
+          <div id="recipes-section" class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                Ricette Creative (clicca per provare)
+              </h3>
+            </div>
+            <div id="recipes-grid" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Transformation Pipeline & Magic Blocks Palette -->
+      <aside class="flex flex-col gap-3 min-w-0">
+        <!-- Active Chain (Pipeline) -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                2. Catena di Trasformazioni
+              </h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                L'ordine conta: usa ↑ ↓ per scambiare i blocchi!
+              </p>
+            </div>
+            <span id="chain-count" class="px-2 py-0.5 rounded-full text-xs font-mono tabular-nums bg-[var(--background)] border border-[var(--border)]">0</span>
+          </div>
+
+          <div id="pipeline-list" class="space-y-2 max-h-[380px] overflow-y-auto gl-scroll pr-0.5"></div>
+
+          <div id="pipeline-empty" class="py-5 px-3 rounded-lg border border-dashed border-[var(--border)] text-center space-y-1">
+            <p class="text-xs font-medium text-[var(--foreground)]">Nessuna trasformazione attiva</p>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Aggiungi un blocco qui sotto per piegare, spostare, specchiare o modulare il grafico!
+            </p>
+          </div>
+        </div>
+
+        <!-- Magic Blocks Palette -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              3. Aggiungi un Blocco Magico
+            </h2>
+          </div>
+
+          <!-- Category Tabs -->
+          <div class="flex gap-1 bg-[var(--background)] p-1 rounded-lg border border-[var(--border)] text-xs font-medium overflow-x-auto whitespace-nowrap">
+            <button data-cat="all" type="button" class="cat-tab px-2.5 py-1 rounded-md transition cursor-pointer">Tutti</button>
+            <button data-cat="y" type="button" class="cat-tab px-2.5 py-1 rounded-md transition cursor-pointer">Verticali (y)</button>
+            <button data-cat="x" type="button" class="cat-tab px-2.5 py-1 rounded-md transition cursor-pointer">Argomento (x)</button>
+            <button data-cat="mix" type="button" class="cat-tab px-2.5 py-1 rounded-md transition cursor-pointer">Combina &amp; FX</button>
+          </div>
+
+          <div id="palette-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. BASE FUNCTIONS & HELPER FUNCTIONS
+      // ============================================================
+      const BASE_FUNCTIONS = [
+        {
+          id: 'sin',
+          label: 'sin(x)',
+          name: 'Seno',
+          fn: (x) => Math.sin(x),
+          expr: (v) => `sin(${v})`,
+          hint: 'Un\'onda periodica che oscilla dolcemente tra −1 e 1.'
+        },
+        {
+          id: 'cos',
+          label: 'cos(x)',
+          name: 'Coseno',
+          fn: (x) => Math.cos(x),
+          expr: (v) => `cos(${v})`,
+          hint: 'Come il seno, ma parte dal picco massimo in x = 0.'
+        },
+        {
+          id: 'x2',
+          label: 'x²',
+          name: 'Parabola',
+          fn: (x) => x * x,
+          expr: (v) => (v === 'x' ? 'x²' : `(${v})²`),
+          hint: 'La classica parabola simmetrica con vertice nell\'origine.'
+        },
+        {
+          id: 'linear',
+          label: 'x',
+          name: 'Retta',
+          fn: (x) => x,
+          expr: (v) => v,
+          hint: 'La bisettrice: perfetta per vedere subito cosa fa |x| o una modulazione!'
+        },
+        {
+          id: 'cubic',
+          label: 'x³ − x',
+          name: 'Cubica',
+          fn: (x) => x * x * x - x,
+          expr: (v) => (v === 'x' ? 'x³ − x' : `(${v})³ − (${v})`),
+          hint: 'Una curva a S con un massimo e un minimo locale.'
+        },
+        {
+          id: 'exp',
+          label: 'eˣ',
+          name: 'Esponenziale',
+          fn: (x) => Math.exp(Math.min(x, 20)),
+          expr: (v) => `e^(${v})`,
+          hint: 'Cresce lentissima a sinistra ed esplode rapidamente a destra.'
+        },
+        {
+          id: 'ln',
+          label: 'ln(x)',
+          name: 'Logaritmo',
+          fn: (x) => (x > 0.0001 ? Math.log(x) : NaN),
+          expr: (v) => `ln(${v})`,
+          hint: 'Esiste solo per argomento > 0: prova ad applicare f(|x|) per renderlo simmetrico!'
+        },
+        {
+          id: 'inv',
+          label: '1/x',
+          name: 'Iperbole',
+          fn: (x) => (Math.abs(x) > 0.001 ? 1 / x : NaN),
+          expr: (v) => `1/(${v})`,
+          hint: 'Ha un asintoto verticale in x = 0.'
+        },
+        {
+          id: 'sqrt',
+          label: '√x',
+          name: 'Radice',
+          fn: (x) => (x >= 0 ? Math.sqrt(x) : NaN),
+          expr: (v) => `√(${v})`,
+          hint: 'Definita per x ≥ 0. Prova f(−x) o f(|x|)!'
+        },
+        {
+          id: 'tri',
+          label: 'tri(x)',
+          name: 'Onda Triangolare',
+          fn: (x) => (2 / Math.PI) * Math.asin(Math.sin(x)),
+          expr: (v) => `tri(${v})`,
+          hint: 'Un\'onda a zig-zag geometrico tra −1 e 1.'
+        }
+      ];
+
+      const MIX_HELPERS = [
+        {
+          id: 'cos',
+          label: 'cos(ωx)',
+          fn: (x, f) => Math.cos(f * x),
+          expr: (v, f) => `cos(${fmtMul(f, v)})`
+        },
+        {
+          id: 'sin',
+          label: 'sin(ωx)',
+          fn: (x, f) => Math.sin(f * x),
+          expr: (v, f) => `sin(${fmtMul(f, v)})`
+        },
+        {
+          id: 'gauss',
+          label: 'e^(−(ωx)²)',
+          fn: (x, f) => Math.exp(-(f * x) * (f * x)),
+          expr: (v, f) => `e^(−(${fmtMul(f, v)})²)`
+        },
+        {
+          id: 'decay',
+          label: 'e^(−|ωx|)',
+          fn: (x, f) => Math.exp(-Math.abs(f * x)),
+          expr: (v, f) => `e^(−|${fmtMul(f, v)}|)`
+        },
+        {
+          id: 'line',
+          label: 'ω·x',
+          fn: (x, f) => f * x,
+          expr: (v, f) => fmtMul(f, v)
+        },
+        {
+          id: 'parab',
+          label: '(ωx)²',
+          fn: (x, f) => (f * x) * (f * x),
+          expr: (v, f) => (f === 1 && v === 'x' ? 'x²' : `(${fmtMul(f, v)})²`)
+        }
+      ];
+
+      // ============================================================
+      // 2. TRANSFORMATION BLOCK DEFINITIONS
+      // ============================================================
+      const BLOCK_DEFS = {
+        absY: {
+          type: 'absY',
+          cat: 'y',
+          badge: '|f(x)|',
+          title: 'Valore Assoluto',
+          short: 'Rimbalza sopra asse X',
+          colorVar: '--chart-1',
+          defaults: {},
+          explain: () => 'Valore assoluto |f(x)|: tutte le parti negative del grafico rimbalzano verso l\'alto come su un trampolino!'
+        },
+        scaleY: {
+          type: 'scaleY',
+          cat: 'y',
+          badge: 'a · f(x)',
+          title: 'Amplifica y',
+          short: 'Moltiplica per numero',
+          colorVar: '--chart-2',
+          defaults: { a: 2 },
+          explain: (p) => {
+            if (p.a === 0) return 'Moltiplicando per 0 tutta la curva si appiattisce sull\'asse X!';
+            if (p.a < 0) return `Moltiplicare per ${fmtNum(p.a)} capovolge la curva e ne scala l'altezza di ${fmtNum(Math.abs(p.a))}×.`;
+            return p.a > 1
+              ? `Moltiplicare la funzione per ${fmtNum(p.a)} allunga il grafico verticalmente di ${fmtNum(p.a)}×.`
+              : `Moltiplicare per ${fmtNum(p.a)} schiaccia il grafico verticalmente verso l'asse X.`;
+          }
+        },
+        shiftY: {
+          type: 'shiftY',
+          cat: 'y',
+          badge: 'f(x) + c',
+          title: 'Sposta su/giù',
+          short: 'Traslazione verticale',
+          colorVar: '--chart-3',
+          defaults: { c: -1.5 },
+          explain: (p) => p.c >= 0
+            ? `Aggiungere ${fmtNum(p.c)} sposta l'intero grafico verso l'alto di ${fmtNum(p.c)}.`
+            : `Sottrarre ${fmtNum(Math.abs(p.c))} abbassa l'intero grafico di ${fmtNum(Math.abs(p.c))}.`
+        },
+        reflectY: {
+          type: 'reflectY',
+          cat: 'y',
+          badge: '−f(x)',
+          title: 'Capovolgi y',
+          short: 'Specchia su asse X',
+          colorVar: '--chart-4',
+          defaults: {},
+          explain: () => '−f(x) ribalta il grafico sottosopra rispetto all\'asse orizzontale X.'
+        },
+        scaleX: {
+          type: 'scaleX',
+          cat: 'x',
+          badge: 'f(k · x)',
+          title: 'Frequenza / Scala x',
+          short: 'Moltiplica l\'argomento',
+          colorVar: '--chart-5',
+          defaults: { k: 2 },
+          explain: (p) => {
+            const ak = Math.abs(p.k);
+            if (ak === 0) return 'Con k = 0 la funzione diventa una costante orizzontale f(0)!';
+            const dir = p.k < 0 ? ' (e ribalta sinistra/destra!)' : '';
+            return ak > 1
+              ? `Moltiplicare x per ${fmtNum(p.k)} comprime il grafico orizzontalmente (frequenza ${fmtNum(ak)}×)${dir}.`
+              : `Moltiplicare x per ${fmtNum(p.k)} dilata il grafico orizzontalmente${dir}.`;
+          }
+        },
+        shiftX: {
+          type: 'shiftX',
+          cat: 'x',
+          badge: 'f(x + h)',
+          title: 'Sfasamento / Sposta x',
+          short: 'Aggiungi all\'argomento',
+          colorVar: '--chart-6',
+          defaults: { h: 1.5, anim: false },
+          explain: (p) => p.h >= 0
+            ? `Aggiungere +${fmtNum(p.h)} dentro l'argomento sposta il grafico a SINISTRA di ${fmtNum(p.h)}!`
+            : `Sottrarre ${fmtNum(Math.abs(p.h))} dentro l'argomento sposta il grafico a DESTRA di ${fmtNum(Math.abs(p.h))}!`
+        },
+        absX: {
+          type: 'absX',
+          cat: 'x',
+          badge: 'f(|x|)',
+          title: 'Farfalla |x|',
+          short: 'Valore assoluto su x',
+          colorVar: '--chart-1',
+          defaults: {},
+          explain: () => 'f(|x|) cancella il lato sinistro e riflette il lato destro a specchio: una simmetria a farfalla!'
+        },
+        reflectX: {
+          type: 'reflectX',
+          cat: 'x',
+          badge: 'f(−x)',
+          title: 'Specchia x',
+          short: 'Rifletti su asse Y',
+          colorVar: '--chart-4',
+          defaults: {},
+          explain: () => 'f(−x) scambia sinistra e destra riflettendo il grafico rispetto all\'asse verticale Y.'
+        },
+        mulFn: {
+          type: 'mulFn',
+          cat: 'mix',
+          badge: 'f(x) · h(x)',
+          title: 'Moltiplica Funzione',
+          short: 'Modula / Battimenti',
+          colorVar: '--chart-2',
+          defaults: { helper: 'gauss', freq: 0.5, amp: 1 },
+          explain: (p) => {
+            const h = MIX_HELPERS.find((m) => m.id === p.helper);
+            return `Moltiplicare per ${h ? h.label : 'h(x)'} modella l'ampiezza della curva punto per punto!`;
+          }
+        },
+        addFn: {
+          type: 'addFn',
+          cat: 'mix',
+          badge: 'f(x) + h(x)',
+          title: 'Somma Funzione',
+          short: 'Sovrapponi due curve',
+          colorVar: '--chart-3',
+          defaults: { helper: 'line', freq: 1, amp: 0.5 },
+          explain: (p) => {
+            const h = MIX_HELPERS.find((m) => m.id === p.helper);
+            return `Sommare ${h ? h.label : 'h(x)'} sovrappone le due curve: prova onda + retta o due onde insieme!`;
+          }
+        },
+        powY: {
+          type: 'powY',
+          cat: 'mix',
+          badge: '(f(x))ⁿ',
+          title: 'Potenza',
+          short: 'Eleva a 2, 3 o ½',
+          colorVar: '--chart-5',
+          defaults: { exp: 2 },
+          explain: (p) => p.exp === 2
+            ? 'Elevare al quadrato rende tutto positivo e appiattisce i valori vicini a 0.'
+            : p.exp === 3
+              ? 'Elevare al cubo mantiene il segno ma accentua picchi e zone piatte.'
+              : 'La radice quadrata esiste solo dove f(x) ≥ 0 e gonfia i valori tra 0 e 1!'
+        },
+        quantize: {
+          type: 'quantize',
+          cat: 'mix',
+          badge: '⌊f(x)⌋',
+          title: 'Effetto Pixel',
+          short: 'Trasforma in gradini',
+          colorVar: '--chart-6',
+          defaults: { steps: 2 },
+          explain: (p) => `Quantizzazione a ${fmtNum(p.steps)} livelli per unità: trasforma una curva fluida in una scala retro-pixel!`
+        }
+      };
+
+      const BLOCK_ORDER = [
+        'absY', 'scaleY', 'shiftY', 'reflectY',
+        'scaleX', 'shiftX', 'absX', 'reflectX',
+        'mulFn', 'addFn', 'powY', 'quantize'
+      ];
+
+      // ============================================================
+      // 3. CREATIVE RECIPES
+      // ============================================================
+      const RECIPES = [
+        {
+          id: 'packet',
+          name: 'Pacchetto d\'Onda',
+          baseId: 'sin',
+          blocks: [
+            { type: 'scaleX', params: { k: 4 } },
+            { type: 'scaleY', params: { a: 2.25 } },
+            { type: 'mulFn', params: { helper: 'gauss', freq: 0.5, amp: 1 } }
+          ]
+        },
+        {
+          id: 'beats',
+          name: 'Battimenti Musicali',
+          baseId: 'sin',
+          blocks: [
+            { type: 'scaleX', params: { k: 4 } },
+            { type: 'scaleY', params: { a: 2 } },
+            { type: 'mulFn', params: { helper: 'cos', freq: 0.5, amp: 1 } }
+          ]
+        },
+        {
+          id: 'bounce',
+          name: 'Pallina che Rimbalza',
+          baseId: 'sin',
+          blocks: [
+            { type: 'scaleX', params: { k: 2 } },
+            { type: 'absY', params: {} },
+            { type: 'scaleY', params: { a: 2.5 } },
+            { type: 'mulFn', params: { helper: 'decay', freq: 0.5, amp: 1 } }
+          ]
+        },
+        {
+          id: 'butterfly',
+          name: 'Farfalla Sinusoide',
+          baseId: 'sin',
+          blocks: [
+            { type: 'shiftX', params: { h: -1.5, anim: false } },
+            { type: 'absX', params: {} },
+            { type: 'scaleY', params: { a: 1.5 } }
+          ]
+        },
+        {
+          id: 'w_curve',
+          name: 'La W Rimbalzante',
+          baseId: 'x2',
+          blocks: [
+            { type: 'shiftY', params: { c: -2 } },
+            { type: 'absY', params: {} }
+          ]
+        },
+        {
+          id: 'pixel_wave',
+          name: 'Onda 8-bit',
+          baseId: 'sin',
+          blocks: [
+            { type: 'scaleY', params: { a: 2 } },
+            { type: 'quantize', params: { steps: 2 } }
+          ]
+        },
+        {
+          id: 'coaster',
+          name: 'Montagne Russe',
+          baseId: 'sin',
+          blocks: [
+            { type: 'scaleX', params: { k: 2 } },
+            { type: 'addFn', params: { helper: 'line', freq: 1, amp: 0.5 } }
+          ]
+        }
+      ];
+
+      // ============================================================
+      // 4. GAME CHALLENGES (8 PROGRESSIVE LEVELS)
+      // ============================================================
+      const CHALLENGES = [
+        {
+          id: 1,
+          title: 'Il Trampolino',
+          baseId: 'sin',
+          desc: 'Fai rimbalzare le parti negative di sin(x) sopra l\'asse orizzontale!',
+          hint: 'Aggiungi il blocco "Valore Assoluto |f(x)|" dalla categoria Verticali.',
+          targetFn: (x) => Math.abs(Math.sin(x))
+        },
+        {
+          id: 2,
+          title: 'Onda Potenziata',
+          baseId: 'sin',
+          desc: 'Raddoppia sia l\'altezza dell\'onda che la sua frequenza!',
+          hint: 'Combina "Amplifica y" con a = 2 e "Frequenza / Scala x" con k = 2.',
+          targetFn: (x) => 2 * Math.sin(2 * x)
+        },
+        {
+          id: 3,
+          title: 'La W Perfetta',
+          baseId: 'x2',
+          desc: 'Trasforma la parabola x² in una W simmetrica. Attenzione all\'ordine dei blocchi!',
+          hint: 'Prima sposta la parabola in basso (c = −2), poi applica il Valore Assoluto |f(x)|.',
+          targetFn: (x) => Math.abs(x * x - 2)
+        },
+        {
+          id: 4,
+          title: 'Capovolgi e Solleva',
+          baseId: 'sin',
+          desc: 'Ribalta l\'onda sottosopra e portala più in alto fino a sfiorare quota 2.5.',
+          hint: 'Usa "Capovolgi y" (−f(x)) e poi "Sposta su/giù" con c = +1.5.',
+          targetFn: (x) => -Math.sin(x) + 1.5
+        },
+        {
+          id: 5,
+          title: 'Effetto Farfalla',
+          baseId: 'sin',
+          desc: 'Crea una punta simmetrica al centro usando il valore assoluto dentro l\'argomento!',
+          hint: 'Prima sposta x con h = −1.5 (f(x − 1.5)), poi applica "Farfalla f(|x|)".',
+          targetFn: (x) => Math.sin(Math.abs(x) - 1.5)
+        },
+        {
+          id: 6,
+          title: 'Salita Ondulata',
+          baseId: 'sin',
+          desc: 'Fai salire un\'onda veloce lungo una rampa inclinata.',
+          hint: 'Imposta "Frequenza x" a k = 2 e usa "Somma Funzione" con ω·x (ω = 1, amp = 0.5).',
+          targetFn: (x) => Math.sin(2 * x) + 0.5 * x
+        },
+        {
+          id: 7,
+          title: 'Battimenti Musicali',
+          baseId: 'sin',
+          desc: 'Modula un\'onda rapida con una più lenta per creare pacchetti pulsanti!',
+          hint: 'Usa k = 4, a = 2 e "Moltiplica Funzione" con cos(ωx) (ω = 0.5, amp = 1).',
+          targetFn: (x) => 2 * Math.sin(4 * x) * Math.cos(0.5 * x)
+        },
+        {
+          id: 8,
+          title: 'Pacchetto Quantistico',
+          baseId: 'sin',
+          desc: 'Racchiudi un\'onda oscillante dentro una campana gaussiana centrata in 0!',
+          hint: 'Usa k = 3, a = 2 e "Moltiplica Funzione" con e^(−(ωx)²) (ω = 0.5, amp = 1).',
+          targetFn: (x) => 2 * Math.sin(3 * x) * Math.exp(-(0.5 * x) * (0.5 * x))
+        }
+      ];
+
+      // ============================================================
+      // 5. FORMATTING HELPERS
+      // ============================================================
+      function fmtNum(n) {
+        if (!Number.isFinite(n)) return '0';
+        const r = Math.round(n * 100) / 100;
+        if (Object.is(r, -0)) return '0';
+        return String(r).replace('-', '−');
+      }
+
+      function fmtMul(k, v) {
+        const r = Math.round(k * 100) / 100;
+        const wrapped = /[+−]/.test(v) && !(v.startsWith('(') && v.endsWith(')')) && !(v.startsWith('|') && v.endsWith('|'))
+          ? `(${v})`
+          : v;
+        if (r === 1) return v;
+        if (r === -1) return `−${wrapped}`;
+        return `${fmtNum(r)}${wrapped === 'x' ? 'x' : '·' + wrapped}`;
+      }
+
+      function wrapSum(s) {
+        let depth = 0;
+        let absOpen = false;
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (ch === '(') depth++;
+          else if (ch === ')') depth--;
+          else if (ch === '|') absOpen = !absOpen;
+          else if (depth === 0 && !absOpen && i > 0 && (ch === '+' || ch === '−') && s[i - 1] === ' ') {
+            return `(${s})`;
+          }
+        }
+        return s;
+      }
+
+      // ============================================================
+      // 6. COMPILATION ENGINE (EVALUATOR + SYMBOLIC FORMULA)
+      // ============================================================
+      function compilePipeline(baseId, blocks, timeSec = 0, upToIndex = null) {
+        const base = BASE_FUNCTIONS.find((b) => b.id === baseId) || BASE_FUNCTIONS[0];
+        let fn = (x) => base.fn(x);
+        let exprFn = (v) => base.expr(v);
+
+        const limit = upToIndex === null ? blocks.length : Math.min(upToIndex, blocks.length);
+
+        for (let i = 0; i < limit; i++) {
+          const b = blocks[i];
+          if (b.muted) continue;
+          const prevFn = fn;
+          const prevExpr = exprFn;
+          const p = b.params;
+
+          switch (b.type) {
+            case 'absY':
+              fn = (x) => Math.abs(prevFn(x));
+              exprFn = (v) => `|${prevExpr(v)}|`;
+              break;
+            case 'scaleY': {
+              const a = p.a;
+              fn = (x) => a * prevFn(x);
+              exprFn = (v) => {
+                const inner = prevExpr(v);
+                if (a === 1) return inner;
+                if (a === -1) return `−${wrapSum(inner)}`;
+                if (a === 0) return '0';
+                return `${fmtNum(a)} · ${wrapSum(inner)}`;
+              };
+              break;
+            }
+            case 'shiftY': {
+              const c = p.c;
+              fn = (x) => prevFn(x) + c;
+              exprFn = (v) => {
+                const inner = prevExpr(v);
+                if (c === 0) return inner;
+                return c > 0 ? `${inner} + ${fmtNum(c)}` : `${inner} − ${fmtNum(Math.abs(c))}`;
+              };
+              break;
+            }
+            case 'reflectY':
+              fn = (x) => -prevFn(x);
+              exprFn = (v) => `−${wrapSum(prevExpr(v))}`;
+              break;
+            case 'scaleX': {
+              const k = p.k;
+              fn = (x) => prevFn(k * x);
+              exprFn = (v) => prevExpr(fmtMul(k, v));
+              break;
+            }
+            case 'shiftX': {
+              const h = p.h + (p.anim ? timeSec * 1.4 : 0);
+              const hDisp = p.anim ? Math.round(h * 10) / 10 : p.h;
+              fn = (x) => prevFn(x + h);
+              exprFn = (v) => {
+                if (Math.abs(hDisp) < 0.001) return prevExpr(v);
+                const s = hDisp > 0 ? `${v} + ${fmtNum(hDisp)}` : `${v} − ${fmtNum(Math.abs(hDisp))}`;
+                return prevExpr(s);
+              };
+              break;
+            }
+            case 'absX':
+              fn = (x) => prevFn(Math.abs(x));
+              exprFn = (v) => prevExpr(`|${v}|`);
+              break;
+            case 'reflectX':
+              fn = (x) => prevFn(-x);
+              exprFn = (v) => prevExpr(v === 'x' ? '−x' : `−(${v})`);
+              break;
+            case 'mulFn': {
+              const helper = MIX_HELPERS.find((m) => m.id === p.helper) || MIX_HELPERS[0];
+              const freq = p.freq;
+              const amp = p.amp;
+              fn = (x) => prevFn(x) * (amp * helper.fn(x, freq));
+              exprFn = (v) => {
+                const lhs = wrapSum(prevExpr(v));
+                const rhsCore = helper.expr(v, freq);
+                const rhs = amp === 1 ? rhsCore : amp === -1 ? `(−${rhsCore})` : `${fmtNum(amp)}·${rhsCore}`;
+                return `${lhs} · ${rhs}`;
+              };
+              break;
+            }
+            case 'addFn': {
+              const helper = MIX_HELPERS.find((m) => m.id === p.helper) || MIX_HELPERS[0];
+              const freq = p.freq;
+              const amp = p.amp;
+              fn = (x) => prevFn(x) + amp * helper.fn(x, freq);
+              exprFn = (v) => {
+                const lhs = prevExpr(v);
+                if (amp === 0) return lhs;
+                const rhsCore = helper.expr(v, freq);
+                const absAmp = Math.abs(amp);
+                const term = absAmp === 1 ? rhsCore : `${fmtNum(absAmp)}·${rhsCore}`;
+                return amp > 0 ? `${lhs} + ${term}` : `${lhs} − ${term}`;
+              };
+              break;
+            }
+            case 'powY': {
+              const exp = p.exp;
+              fn = (x) => {
+                const y = prevFn(x);
+                if (!Number.isFinite(y)) return NaN;
+                if (exp === 0.5) return y >= 0 ? Math.sqrt(y) : NaN;
+                return Math.pow(y, exp);
+              };
+              exprFn = (v) => {
+                const inner = prevExpr(v);
+                if (exp === 0.5) return `√(${inner})`;
+                const sup = exp === 2 ? '²' : '³';
+                return `(${inner})${sup}`;
+              };
+              break;
+            }
+            case 'quantize': {
+              const steps = Math.max(0.5, p.steps);
+              fn = (x) => {
+                const y = prevFn(x);
+                if (!Number.isFinite(y)) return NaN;
+                return Math.floor(y * steps) / steps;
+              };
+              exprFn = (v) => steps === 1 ? `⌊${prevExpr(v)}⌋` : `⌊${fmtNum(steps)}·(${prevExpr(v)})⌋/${fmtNum(steps)}`;
+              break;
+            }
+          }
+        }
+
+        return {
+          fn,
+          formula: exprFn('x')
+        };
+      }
+
+      // ============================================================
+      // 7. WEB AUDIO FEEDBACK (TACTILE SOUNDS + SONIFICATION)
+      // ============================================================
+      let audioCtx = null;
+      function getAudioCtx() {
+        if (!state.soundOn) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playPop(freq = 440, dur = 0.08, type = 'sine', gainVal = 0.07) {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + dur);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      function playWinFanfare() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const now = ctx.currentTime + idx * 0.09;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        });
+      }
+
+      let sonifyTimer = null;
+      function playCurveSonification() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        if (sonifyTimer) {
+          clearInterval(sonifyTimer);
+          sonifyTimer = null;
+        }
+        const compiled = compilePipeline(state.baseId, state.blocks, state.animTime);
+        const steps = 36;
+        const xMin = state.view.cx - state.view.halfW;
+        const xMax = state.view.cx + state.view.halfW;
+        let step = 0;
+
+        state.sonifyX = xMin;
+        sonifyTimer = setInterval(() => {
+          if (step >= steps) {
+            clearInterval(sonifyTimer);
+            sonifyTimer = null;
+            state.sonifyX = null;
+            requestRender();
+            return;
+          }
+          const x = xMin + (step / (steps - 1)) * (xMax - xMin);
+          state.sonifyX = x;
+          const y = compiled.fn(x);
+          if (Number.isFinite(y)) {
+            const clamped = Math.max(-5, Math.min(5, y));
+            const pitch = 220 * Math.pow(2, (clamped + 1.5) / 3.5);
+            playPop(pitch, 0.065, 'sine', 0.05);
+          }
+          step++;
+          requestRender();
+        }, 52);
+      }
+
+      // ============================================================
+      // 8. APP STATE
+      // ============================================================
+      let nextBlockUid = 1;
+      function loadSolved() {
+        try {
+          const raw = localStorage.getItem('grafolab_solved_v1');
+          return raw ? new Set(JSON.parse(raw)) : new Set();
+        } catch (_) {
+          return new Set();
+        }
+      }
+      function saveSolved(set) {
+        try {
+          localStorage.setItem('grafolab_solved_v1', JSON.stringify([...set]));
+        } catch (_) {}
+      }
+
+      const state = {
+        mode: 'sandbox',
+        baseId: 'sin',
+        blocks: [],
+        activeCat: 'all',
+        showGhost: true,
+        piGrid: false,
+        soundOn: true,
+        playingAnim: false,
+        animTime: 0,
+        surferOn: false,
+        surferPhase: 0,
+        hoverBlockIdx: null,
+        sonifyX: null,
+        challengeIdx: 0,
+        solved: loadSolved(),
+        hintVisible: false,
+        justWonChallengeId: null,
+        view: { cx: 0, cy: 0, halfW: 7.5 },
+        morph: {
+          active: false,
+          startTime: 0,
+          duration: 340,
+          prevFn: (x) => Math.sin(x)
+        },
+        pointer: {
+          down: false,
+          moved: false,
+          startX: 0,
+          startY: 0,
+          startCx: 0,
+          startCy: 0,
+          hoverWorldX: null
+        },
+        confetti: [],
+        lastInsight: 'Scegli una funzione di partenza e aggiungi un blocco magico per vedere il grafico trasformarsi dal vivo!'
+      };
+
+      // ============================================================
+      // 9. DOM REFERENCES
+      // ============================================================
+      const el = {
+        btnModeSandbox: document.getElementById('btn-mode-sandbox'),
+        btnModeGame: document.getElementById('btn-mode-game'),
+        badgeStars: document.getElementById('badge-stars'),
+        btnSurprise: document.getElementById('btn-surprise'),
+        btnTheme: document.getElementById('btn-theme'),
+        btnSound: document.getElementById('btn-sound'),
+        btnReset: document.getElementById('btn-reset'),
+        challengeBar: document.getElementById('challenge-bar'),
+        chLevelPill: document.getElementById('ch-level-pill'),
+        chTitle: document.getElementById('ch-title'),
+        chDoneBadge: document.getElementById('ch-done-badge'),
+        chDesc: document.getElementById('ch-desc'),
+        chDots: document.getElementById('ch-dots'),
+        chScoreText: document.getElementById('ch-score-text'),
+        chScoreBar: document.getElementById('ch-score-bar'),
+        btnChPrev: document.getElementById('btn-ch-prev'),
+        btnChNext: document.getElementById('btn-ch-next'),
+        btnChHint: document.getElementById('btn-ch-hint'),
+        chHintBox: document.getElementById('ch-hint-box'),
+        btnChNextWin: document.getElementById('btn-ch-next-win'),
+        formulaDisplay: document.getElementById('formula-display'),
+        probeReadout: document.getElementById('probe-readout'),
+        insightText: document.getElementById('insight-text'),
+        btnSonify: document.getElementById('btn-sonify'),
+        btnPlayAnim: document.getElementById('btn-play-anim'),
+        playIcon: document.getElementById('play-icon'),
+        btnSurfer: document.getElementById('btn-surfer'),
+        btnGhost: document.getElementById('btn-ghost'),
+        btnPiGrid: document.getElementById('btn-pi-grid'),
+        btnZoomOut: document.getElementById('btn-zoom-out'),
+        btnZoomReset: document.getElementById('btn-zoom-reset'),
+        btnZoomIn: document.getElementById('btn-zoom-in'),
+        canvasWrap: document.getElementById('canvas-wrap'),
+        canvas: document.getElementById('graph-canvas'),
+        legendMainDot: document.getElementById('legend-main-dot'),
+        legendGhost: document.getElementById('legend-ghost'),
+        legendTarget: document.getElementById('legend-target'),
+        legendTargetDot: document.getElementById('legend-target-dot'),
+        hoverStepPill: document.getElementById('hover-step-pill'),
+        baseFnGrid: document.getElementById('base-fn-grid'),
+        baseLockNote: document.getElementById('base-lock-note'),
+        recipesSection: document.getElementById('recipes-section'),
+        recipesGrid: document.getElementById('recipes-grid'),
+        chainCount: document.getElementById('chain-count'),
+        pipelineList: document.getElementById('pipeline-list'),
+        pipelineEmpty: document.getElementById('pipeline-empty'),
+        paletteGrid: document.getElementById('palette-grid'),
+        catTabs: document.querySelectorAll('.cat-tab')
+      };
+
+      const ctx = el.canvas.getContext('2d');
+
+      // ============================================================
+      // 10. THEME COLORS & TOGGLE
+      // ============================================================
+      let theme = {};
+      function readCssVar(name, fallback) {
+        const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return val || fallback;
+      }
+
+      function refreshThemeColors() {
+        const isLight = document.documentElement.classList.contains('light');
+        theme = {
+          isLight,
+          bg: readCssVar('--background', isLight ? '#f4f7fb' : '#0b1120'),
+          card: readCssVar('--card', isLight ? '#ffffff' : '#111c33'),
+          border: readCssVar('--border', isLight ? '#dce4f0' : '#24324d'),
+          fg: readCssVar('--foreground', isLight ? '#0f172a' : '#f1f5f9'),
+          muted: readCssVar('--muted-foreground', isLight ? '#64748b' : '#94a3b8'),
+          primary: readCssVar('--primary', '#38bdf8'),
+          success: readCssVar('--success', '#34d399'),
+          warning: readCssVar('--warning', '#fbbf24'),
+          chart1: readCssVar('--chart-1', '#38bdf8'),
+          chart2: readCssVar('--chart-2', '#34d399'),
+          chart3: readCssVar('--chart-3', '#fbbf24'),
+          chart4: readCssVar('--chart-4', '#fb7185'),
+          chart5: readCssVar('--chart-5', '#22d3ee'),
+          chart6: readCssVar('--chart-6', '#f472b6')
+        };
+        el.legendMainDot.style.background = theme.primary;
+        el.legendTargetDot.style.borderColor = theme.warning;
+        el.btnTheme.textContent = isLight ? '🌙' : '☀️';
+      }
+
+      function initTheme() {
+        try {
+          const saved = localStorage.getItem('grafolab_theme_v1');
+          if (saved === 'light') {
+            document.documentElement.classList.add('light');
+          } else if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            document.documentElement.classList.add('light');
+          }
+        } catch (_) {}
+        refreshThemeColors();
+      }
+
+      el.btnTheme.addEventListener('click', () => {
+        document.documentElement.classList.toggle('light');
+        const isLight = document.documentElement.classList.contains('light');
+        try {
+          localStorage.setItem('grafolab_theme_v1', isLight ? 'light' : 'dark');
+        } catch (_) {}
+        refreshThemeColors();
+        requestRender();
+      });
+
+      window.addEventListener('themechange', () => {
+        refreshThemeColors();
+        requestRender();
+      });
+
+      // ============================================================
+      // 11. MORPHING & STATE MUTATION HELPERS
+      // ============================================================
+      function snapshotForMorph() {
+        const current = getDisplayedFn(performance.now());
+        state.morph.prevFn = current;
+        state.morph.startTime = performance.now();
+        state.morph.active = true;
+      }
+
+      function getDisplayedFn(now) {
+        const compiled = compilePipeline(state.baseId, state.blocks, state.animTime);
+        if (!state.morph.active) return compiled.fn;
+
+        const rawT = (now - state.morph.startTime) / state.morph.duration;
+        if (rawT >= 1) {
+          state.morph.active = false;
+          return compiled.fn;
+        }
+        const t = 1 - Math.pow(1 - Math.max(0, rawT), 3);
+        const prev = state.morph.prevFn;
+        const curr = compiled.fn;
+        return (x) => {
+          const y1 = prev(x);
+          const y2 = curr(x);
+          if (!Number.isFinite(y1)) return y2;
+          if (!Number.isFinite(y2)) return y1;
+          return y1 + (y2 - y1) * t;
+        };
+      }
+
+      function setInsight(text) {
+        state.lastInsight = text;
+        el.insightText.textContent = text;
+      }
+
+      function addBlock(type) {
+        const def = BLOCK_DEFS[type];
+        if (!def) return;
+        snapshotForMorph();
+        const block = {
+          uid: nextBlockUid++,
+          type,
+          muted: false,
+          params: { ...def.defaults }
+        };
+        state.blocks.push(block);
+        playPop(460 + state.blocks.length * 40, 0.085);
+        setInsight(def.explain(block.params));
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      function removeBlock(uid) {
+        snapshotForMorph();
+        state.blocks = state.blocks.filter((b) => b.uid !== uid);
+        state.hoverBlockIdx = null;
+        playPop(280, 0.07, 'triangle', 0.05);
+        setInsight(state.blocks.length
+          ? 'Blocco rimosso: osserva come torna indietro la curva!'
+          : 'Catena svuotata: ora vedi la funzione di partenza pura.');
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      function moveBlock(idx, dir) {
+        const target = idx + dir;
+        if (target < 0 || target >= state.blocks.length) return;
+        snapshotForMorph();
+        const tmp = state.blocks[idx];
+        state.blocks[idx] = state.blocks[target];
+        state.blocks[target] = tmp;
+        playPop(520, 0.06);
+        setInsight('Ordine invertito! Hai visto come cambiare la sequenza può cambiare completamente il grafico?');
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      function toggleMuteBlock(uid) {
+        snapshotForMorph();
+        const b = state.blocks.find((item) => item.uid === uid);
+        if (!b) return;
+        b.muted = !b.muted;
+        playPop(b.muted ? 310 : 540, 0.06);
+        setInsight(b.muted
+          ? `Blocco "${BLOCK_DEFS[b.type].title}" messo in pausa per confrontare prima e dopo.`
+          : `Blocco "${BLOCK_DEFS[b.type].title}" riattivato!`);
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      function setBaseFunction(id) {
+        if (state.mode === 'game') return;
+        snapshotForMorph();
+        state.baseId = id;
+        const base = BASE_FUNCTIONS.find((b) => b.id === id);
+        playPop(380, 0.07);
+        if (base) setInsight(`${base.name} (${base.label}): ${base.hint}`);
+        renderBaseGrid();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      function loadRecipe(recipe) {
+        if (state.mode === 'game') {
+          setMode('sandbox');
+        }
+        snapshotForMorph();
+        state.baseId = recipe.baseId;
+        state.blocks = recipe.blocks.map((b) => ({
+          uid: nextBlockUid++,
+          type: b.type,
+          muted: false,
+          params: { ...b.params }
+        }));
+        playPop(560, 0.1, 'triangle', 0.08);
+        setInsight(`Ricetta "${recipe.name}" caricata! Prova a modificare gli slider o riordinare i blocchi.`);
+        renderBaseGrid();
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      let lastRecipeIdx = -1;
+      function loadSurpriseRecipe() {
+        let idx = Math.floor(Math.random() * RECIPES.length);
+        if (idx === lastRecipeIdx) idx = (idx + 1) % RECIPES.length;
+        lastRecipeIdx = idx;
+        loadRecipe(RECIPES[idx]);
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        state.hintVisible = false;
+        state.justWonChallengeId = null;
+        if (mode === 'game') {
+          loadChallenge(state.challengeIdx);
+        } else {
+          updateModeUI();
+          updateFormulaAndChallenge();
+          requestRender();
+        }
+      }
+
+      function loadChallenge(idx) {
+        state.challengeIdx = (idx + CHALLENGES.length) % CHALLENGES.length;
+        const ch = CHALLENGES[state.challengeIdx];
+        snapshotForMorph();
+        state.baseId = ch.baseId;
+        state.blocks = [];
+        state.hintVisible = false;
+        state.justWonChallengeId = null;
+        state.view = { cx: 0, cy: 0, halfW: 6.5 };
+        setInsight(`Sfida ${ch.id}: ${ch.desc}`);
+        updateModeUI();
+        renderBaseGrid();
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      }
+
+      function spawnConfetti() {
+        const w = el.canvas.clientWidth;
+        const h = el.canvas.clientHeight;
+        const colors = [theme.chart1, theme.chart2, theme.chart3, theme.chart4, theme.chart5, theme.chart6];
+        for (let i = 0; i < 65; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 140 + Math.random() * 280;
+          state.confetti.push({
+            x: w * 0.5,
+            y: h * 0.42,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 120,
+            size: 5 + Math.random() * 5,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 10,
+            color: colors[i % colors.length],
+            life: 1
+          });
+        }
+      }
+
+      // ============================================================
+      // 12. CHALLENGE EVALUATION
+      // ============================================================
+      function evaluateChallenge(compiledFn) {
+        if (state.mode !== 'game') return;
+        const ch = CHALLENGES[state.challengeIdx];
+        const samples = 160;
+        const xMin = -6;
+        const xMax = 6;
+        let sqSum = 0;
+        let validCount = 0;
+        let expectedValid = 0;
+
+        for (let i = 0; i < samples; i++) {
+          const x = xMin + (i / (samples - 1)) * (xMax - xMin);
+          const yt = ch.targetFn(x);
+          if (!Number.isFinite(yt) || Math.abs(yt) > 12) continue;
+          expectedValid++;
+          const yu = compiledFn(x);
+          if (!Number.isFinite(yu)) continue;
+          const diff = yu - yt;
+          sqSum += diff * diff;
+          validCount++;
+        }
+
+        let score = 0;
+        let rms = 999;
+        if (expectedValid > 0 && validCount >= expectedValid * 0.9) {
+          rms = Math.sqrt(sqSum / validCount);
+          score = Math.round(100 * Math.exp(-rms * 1.15));
+          if (rms < 0.045) score = 100;
+        }
+
+        el.chScoreText.textContent = `${score}%`;
+        el.chScoreBar.style.width = `${score}%`;
+        el.chScoreBar.style.background = score >= 96 ? 'var(--success)' : score >= 65 ? 'var(--warning)' : 'var(--primary)';
+
+        if (score >= 96 && state.justWonChallengeId !== ch.id) {
+          state.justWonChallengeId = ch.id;
+          const wasAlreadySolved = state.solved.has(ch.id);
+          state.solved.add(ch.id);
+          saveSolved(state.solved);
+          playWinFanfare();
+          spawnConfetti();
+          setInsight(`Fantastico! Hai completato "${ch.title}" con precisione ${score}%!`);
+          el.chDoneBadge.classList.remove('hidden');
+          el.btnChNextWin.classList.remove('hidden');
+          el.badgeStars.textContent = `${state.solved.size}/${CHALLENGES.length}`;
+          renderChallengeDots();
+          if (!wasAlreadySolved) requestRender();
+        }
+      }
+
+      // ============================================================
+      // 13. UI RENDERERS
+      // ============================================================
+      function updateModeUI() {
+        const isGame = state.mode === 'game';
+
+        el.btnModeSandbox.className = `px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+          !isGame ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+        el.btnModeGame.className = `px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+          isGame ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+
+        el.badgeStars.textContent = `${state.solved.size}/${CHALLENGES.length}`;
+        el.challengeBar.classList.toggle('hidden', !isGame);
+        el.legendTarget.classList.toggle('hidden', !isGame);
+        el.legendTarget.classList.toggle('flex', isGame);
+        el.baseLockNote.classList.toggle('hidden', !isGame);
+        el.recipesSection.classList.toggle('hidden', isGame);
+
+        if (isGame) {
+          const ch = CHALLENGES[state.challengeIdx];
+          el.chLevelPill.textContent = `Livello ${ch.id}/${CHALLENGES.length}`;
+          el.chTitle.textContent = ch.title;
+          el.chDesc.textContent = ch.desc;
+          el.chDoneBadge.classList.toggle('hidden', !state.solved.has(ch.id));
+          el.btnChNextWin.classList.toggle('hidden', state.justWonChallengeId !== ch.id);
+          el.chHintBox.textContent = ch.hint;
+          el.chHintBox.classList.toggle('hidden', !state.hintVisible);
+          renderChallengeDots();
+        }
+      }
+
+      function renderChallengeDots() {
+        el.chDots.innerHTML = '';
+        CHALLENGES.forEach((ch, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = `Livello ${ch.id}: ${ch.title}`;
+          const active = idx === state.challengeIdx;
+          const solved = state.solved.has(ch.id);
+          btn.className = `w-2.5 h-2.5 rounded-full transition-transform cursor-pointer ${active ? 'scale-125' : 'opacity-70 hover:opacity-100'}`;
+          btn.style.background = solved ? 'var(--success)' : active ? 'var(--primary)' : 'var(--border)';
+          btn.addEventListener('click', () => loadChallenge(idx));
+          el.chDots.appendChild(btn);
+        });
+      }
+
+      function renderBaseGrid() {
+        el.baseFnGrid.innerHTML = '';
+        const locked = state.mode === 'game';
+        BASE_FUNCTIONS.forEach((b) => {
+          const active = b.id === state.baseId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = locked && !active;
+          btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium border transition ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-sm'
+              : locked
+                ? 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] opacity-45 cursor-not-allowed'
+                : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer'
+          }`;
+          btn.textContent = b.label;
+          btn.title = b.name;
+          if (!locked) {
+            btn.addEventListener('click', () => setBaseFunction(b.id));
+          }
+          el.baseFnGrid.appendChild(btn);
+        });
+      }
+
+      function renderRecipes() {
+        el.recipesGrid.innerHTML = '';
+        RECIPES.forEach((r) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--background)] border border-[var(--border)] hover:bg-[var(--secondary)] hover:border-[var(--primary)] transition cursor-pointer';
+          btn.textContent = `✦ ${r.name}`;
+          btn.addEventListener('click', () => loadRecipe(r));
+          el.recipesGrid.appendChild(btn);
+        });
+      }
+
+      function renderPalette() {
+        el.catTabs.forEach((tab) => {
+          const active = tab.dataset.cat === state.activeCat;
+          tab.className = `cat-tab px-2.5 py-1 rounded-md transition cursor-pointer ${
+            active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+          }`;
+        });
+
+        el.paletteGrid.innerHTML = '';
+        BLOCK_ORDER.forEach((type) => {
+          const def = BLOCK_DEFS[type];
+          if (state.activeCat !== 'all' && def.cat !== state.activeCat) return;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'group text-left p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--secondary)]/60 transition cursor-pointer flex flex-col gap-1';
+          btn.innerHTML = `
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]" style="color: var(${def.colorVar});">${def.badge}</span>
+              <span class="text-xs text-[var(--muted-foreground)] group-hover:text-[var(--primary)] font-bold">+</span>
+            </div>
+            <div class="text-xs font-medium leading-tight text-[var(--foreground)]">${def.title}</div>
+            <div class="text-xs text-[var(--muted-foreground)] leading-tight">${def.short}</div>
+          `;
+          btn.addEventListener('click', () => addBlock(type));
+          el.paletteGrid.appendChild(btn);
+        });
+      }
+
+      function createSliderRow(label, value, min, max, step, onChange) {
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-1';
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between text-xs';
+        const lbl = document.createElement('span');
+        lbl.className = 'text-[var(--muted-foreground)]';
+        lbl.textContent = label;
+        const valSpan = document.createElement('span');
+        valSpan.className = 'font-mono font-semibold tabular-nums text-[var(--foreground)]';
+        valSpan.textContent = fmtNum(value);
+        top.appendChild(lbl);
+        top.appendChild(valSpan);
+
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.className = 'gl-slider w-full';
+        input.min = min;
+        input.max = max;
+        input.step = step;
+        input.value = value;
+        input.addEventListener('input', () => {
+          const v = parseFloat(input.value);
+          valSpan.textContent = fmtNum(v);
+          onChange(v);
+        });
+
+        wrap.appendChild(top);
+        wrap.appendChild(input);
+        return wrap;
+      }
+
+      function renderPipeline() {
+        el.chainCount.textContent = String(state.blocks.length);
+        el.pipelineEmpty.classList.toggle('hidden', state.blocks.length > 0);
+        el.pipelineList.innerHTML = '';
+
+        state.blocks.forEach((b, idx) => {
+          const def = BLOCK_DEFS[b.type];
+          const card = document.createElement('div');
+          card.className = `gl-pop rounded-lg border p-2.5 space-y-2 transition ${
+            b.muted
+              ? 'bg-[var(--background)]/50 border-[var(--border)] opacity-60'
+              : 'bg-[var(--background)] border-[var(--border)] hover:border-[var(--primary)]'
+          }`;
+
+          card.addEventListener('mouseenter', () => {
+            if (state.blocks.length > 1) {
+              state.hoverBlockIdx = idx;
+              el.hoverStepPill.textContent = `Confronto passo ${idx + 1}: ${def.title}`;
+              el.hoverStepPill.classList.remove('hidden');
+              requestRender();
+            }
+          });
+          card.addEventListener('mouseleave', () => {
+            if (state.hoverBlockIdx !== null) {
+              state.hoverBlockIdx = null;
+              el.hoverStepPill.classList.add('hidden');
+              requestRender();
+            }
+          });
+
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between gap-1.5';
+          header.innerHTML = `
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-5 h-5 rounded-full text-xs font-mono font-semibold flex items-center justify-center shrink-0 bg-[var(--card)] border border-[var(--border)]">${idx + 1}</span>
+              <span class="font-mono text-xs font-semibold shrink-0" style="color: var(${def.colorVar});">${def.badge}</span>
+              <span class="text-xs font-medium truncate">${def.title}</span>
+            </div>
+          `;
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1 shrink-0';
+
+          const mkBtn = (txt, title, disabled, handler) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = txt;
+            btn.title = title;
+            btn.disabled = disabled;
+            btn.className = `w-6 h-6 rounded text-xs flex items-center justify-center border border-[var(--border)] bg-[var(--card)] transition ${
+              disabled ? 'opacity-30 cursor-not-allowed' : 'hover:bg-[var(--secondary)] cursor-pointer'
+            }`;
+            if (!disabled) btn.addEventListener('click', handler);
+            return btn;
+          };
+
+          actions.appendChild(mkBtn('↑', 'Sposta su (applica prima)', idx === 0, () => moveBlock(idx, -1)));
+          actions.appendChild(mkBtn('↓', 'Sposta giù (applica dopo)', idx === state.blocks.length - 1, () => moveBlock(idx, 1)));
+          actions.appendChild(mkBtn(b.muted ? '○' : '●', b.muted ? 'Riattiva blocco' : 'Metti in pausa', false, () => toggleMuteBlock(b.uid)));
+          actions.appendChild(mkBtn('×', 'Elimina blocco', false, () => removeBlock(b.uid)));
+
+          header.appendChild(actions);
+          card.appendChild(header);
+
+          const controls = document.createElement('div');
+          controls.className = 'space-y-2';
+
+          if (b.type === 'scaleY') {
+            controls.appendChild(createSliderRow('Fattore a', b.params.a, -4, 4, 0.25, (v) => {
+              b.params.a = v;
+              setInsight(def.explain(b.params));
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+          } else if (b.type === 'shiftY') {
+            controls.appendChild(createSliderRow('Spostamento c', b.params.c, -5, 5, 0.25, (v) => {
+              b.params.c = v;
+              setInsight(def.explain(b.params));
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+          } else if (b.type === 'scaleX') {
+            controls.appendChild(createSliderRow('Frequenza k', b.params.k, -4, 4, 0.25, (v) => {
+              b.params.k = v;
+              setInsight(def.explain(b.params));
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+          } else if (b.type === 'shiftX') {
+            controls.appendChild(createSliderRow('Fase h', b.params.h, -6, 6, 0.25, (v) => {
+              b.params.h = v;
+              setInsight(def.explain(b.params));
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+            const animRow = document.createElement('label');
+            animRow.className = 'flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer select-none';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = !!b.params.anim;
+            cb.className = 'accent-[var(--primary)] cursor-pointer';
+            cb.addEventListener('change', () => {
+              b.params.anim = cb.checked;
+              if (cb.checked && !state.playingAnim) togglePlayAnim(true);
+              requestRender();
+            });
+            animRow.appendChild(cb);
+            animRow.appendChild(document.createTextNode('Fai scorrere come onda animata'));
+            controls.appendChild(animRow);
+          } else if (b.type === 'mulFn' || b.type === 'addFn') {
+            const selectRow = document.createElement('div');
+            selectRow.className = 'flex flex-wrap gap-1';
+            MIX_HELPERS.forEach((h) => {
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              const active = b.params.helper === h.id;
+              chip.className = `px-2 py-0.5 rounded text-xs font-mono border transition cursor-pointer ${
+                active
+                  ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                  : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+              }`;
+              chip.textContent = h.label;
+              chip.addEventListener('click', () => {
+                snapshotForMorph();
+                b.params.helper = h.id;
+                playPop(490, 0.06);
+                setInsight(def.explain(b.params));
+                renderPipeline();
+                updateFormulaAndChallenge();
+                requestRender();
+              });
+              selectRow.appendChild(chip);
+            });
+            controls.appendChild(selectRow);
+            controls.appendChild(createSliderRow('Scala ω', b.params.freq, 0.25, 4, 0.25, (v) => {
+              b.params.freq = v;
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+            controls.appendChild(createSliderRow('Intensità', b.params.amp, -3, 3, 0.25, (v) => {
+              b.params.amp = v;
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+          } else if (b.type === 'powY') {
+            const row = document.createElement('div');
+            row.className = 'flex gap-1.5';
+            [
+              { exp: 2, label: 'Quadrato (²)' },
+              { exp: 3, label: 'Cubo (³)' },
+              { exp: 0.5, label: 'Radice (√)' }
+            ].forEach((opt) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              const active = b.params.exp === opt.exp;
+              btn.className = `flex-1 py-1 rounded text-xs font-medium border transition cursor-pointer ${
+                active
+                  ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                  : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+              }`;
+              btn.textContent = opt.label;
+              btn.addEventListener('click', () => {
+                snapshotForMorph();
+                b.params.exp = opt.exp;
+                setInsight(def.explain(b.params));
+                renderPipeline();
+                updateFormulaAndChallenge();
+                requestRender();
+              });
+              row.appendChild(btn);
+            });
+            controls.appendChild(row);
+          } else if (b.type === 'quantize') {
+            controls.appendChild(createSliderRow('Risoluzione gradini', b.params.steps, 0.5, 6, 0.5, (v) => {
+              b.params.steps = v;
+              setInsight(def.explain(b.params));
+              updateFormulaAndChallenge();
+              requestRender();
+            }));
+          }
+
+          if (controls.childElementCount > 0) {
+            card.appendChild(controls);
+          }
+          el.pipelineList.appendChild(card);
+        });
+      }
+
+      function updateFormulaAndChallenge() {
+        const compiled = compilePipeline(state.baseId, state.blocks, state.animTime);
+        el.formulaDisplay.textContent = compiled.formula;
+        if (state.mode === 'game') {
+          evaluateChallenge(compiled.fn);
+        }
+      }
+
+      // ============================================================
+      // 14. CANVAS RENDERING ENGINE (HIGH-DPI + 60FPS ANIMATION)
+      // ============================================================
+      function resizeCanvas() {
+        const rect = el.canvasWrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(100, Math.floor(rect.width));
+        const h = Math.max(100, Math.floor(rect.height));
+        if (el.canvas.width !== Math.floor(w * dpr) || el.canvas.height !== Math.floor(h * dpr)) {
+          el.canvas.width = Math.floor(w * dpr);
+          el.canvas.height = Math.floor(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        return { w, h };
+      }
+
+      function getWorldBounds(w, h) {
+        const aspect = h / w;
+        const halfW = state.view.halfW;
+        const halfH = halfW * aspect;
+        return {
+          xMin: state.view.cx - halfW,
+          xMax: state.view.cx + halfW,
+          yMin: state.view.cy - halfH,
+          yMax: state.view.cy + halfH,
+          scaleX: w / (2 * halfW),
+          scaleY: h / (2 * halfH)
+        };
+      }
+
+      function worldToScreen(wx, wy, b, w, h) {
+        return {
+          sx: (wx - b.xMin) * b.scaleX,
+          sy: h - (wy - b.yMin) * b.scaleY
+        };
+      }
+
+      function screenToWorld(sx, sy, b, w, h) {
+        return {
+          wx: b.xMin + sx / b.scaleX,
+          wy: b.yMin + (h - sy) / b.scaleY
+        };
+      }
+
+      function chooseGridStep(span, piMode) {
+        if (piMode) {
+          const candidates = [Math.PI / 4, Math.PI / 2, Math.PI, 2 * Math.PI, 4 * Math.PI];
+          for (const c of candidates) {
+            if (span / c <= 14) return c;
+          }
+          return 4 * Math.PI;
+        }
+        const raw = span / 10;
+        const pow10 = Math.pow(10, Math.floor(Math.log10(raw)));
+        const norm = raw / pow10;
+        if (norm < 1.5) return 1 * pow10;
+        if (norm < 3.5) return 2 * pow10;
+        if (norm < 7.5) return 5 * pow10;
+        return 10 * pow10;
+      }
+
+      function formatPiLabel(val) {
+        const ratio = Math.round((val / Math.PI) * 4);
+        if (ratio === 0) return '0';
+        const sign = ratio < 0 ? '−' : '';
+        const abs = Math.abs(ratio);
+        if (abs % 4 === 0) {
+          const n = abs / 4;
+          return `${sign}${n === 1 ? '' : n}π`;
+        }
+        if (abs % 2 === 0) {
+          const n = abs / 2;
+          return `${sign}${n === 1 ? '' : n}π/2`;
+        }
+        return `${sign}${abs === 1 ? '' : abs}π/4`;
+      }
+
+      function drawCurve(fn, b, w, h, opts) {
+        const samples = Math.min(900, Math.max(360, Math.floor(w * 1.15)));
+        const dx = (b.xMax - b.xMin) / samples;
+        const jumpLimit = (b.yMax - b.yMin) * 0.72;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = opts.color;
+        ctx.lineWidth = opts.width || 2.5;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = opts.alpha ?? 1;
+        if (opts.dash) ctx.setLineDash(opts.dash);
+        if (opts.glow) {
+          ctx.shadowColor = opts.color;
+          ctx.shadowBlur = opts.glow;
+        }
+
+        let drawing = false;
+        let prevY = null;
+        for (let i = 0; i <= samples; i++) {
+          const wx = b.xMin + i * dx;
+          const wy = fn(wx);
+          if (!Number.isFinite(wy) || Math.abs(wy - state.view.cy) > (b.yMax - b.yMin) * 3) {
+            drawing = false;
+            prevY = null;
+            continue;
+          }
+          const sx = (wx - b.xMin) * b.scaleX;
+          const sy = h - (wy - b.yMin) * b.scaleY;
+
+          if (!drawing || (prevY !== null && Math.abs(wy - prevY) > jumpLimit)) {
+            ctx.moveTo(sx, sy);
+            drawing = true;
+          } else {
+            ctx.lineTo(sx, sy);
+          }
+          prevY = wy;
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawGridAndAxes(b, w, h) {
+        const stepX = chooseGridStep(b.xMax - b.xMin, state.piGrid);
+        const stepY = chooseGridStep(b.yMax - b.yMin, false);
+
+        ctx.save();
+        ctx.strokeStyle = theme.border;
+        ctx.globalAlpha = theme.isLight ? 0.55 : 0.35;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+
+        const startX = Math.ceil(b.xMin / stepX) * stepX;
+        for (let x = startX; x <= b.xMax + stepX * 0.01; x += stepX) {
+          const sx = Math.round((x - b.xMin) * b.scaleX) + 0.5;
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+        }
+        const startY = Math.ceil(b.yMin / stepY) * stepY;
+        for (let y = startY; y <= b.yMax + stepY * 0.01; y += stepY) {
+          const sy = Math.round(h - (y - b.yMin) * b.scaleY) + 0.5;
+          ctx.moveTo(0, sy);
+          ctx.lineTo(w, sy);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        const origin = worldToScreen(0, 0, b, w, h);
+        ctx.save();
+        ctx.strokeStyle = theme.muted;
+        ctx.globalAlpha = 0.75;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (origin.sy >= -2 && origin.sy <= h + 2) {
+          ctx.moveTo(0, origin.sy);
+          ctx.lineTo(w, origin.sy);
+        }
+        if (origin.sx >= -2 && origin.sx <= w + 2) {
+          ctx.moveTo(origin.sx, 0);
+          ctx.lineTo(origin.sx, h);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = theme.muted;
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.globalAlpha = 0.9;
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let x = startX; x <= b.xMax + stepX * 0.01; x += stepX) {
+          if (Math.abs(x) < stepX * 0.1) continue;
+          const sx = (x - b.xMin) * b.scaleX;
+          if (sx < 18 || sx > w - 18) continue;
+          const txt = state.piGrid ? formatPiLabel(x) : fmtNum(x);
+          ctx.fillText(txt, sx, Math.min(h - 16, Math.max(6, origin.sy + 6)));
+        }
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        const labelXPos = Math.min(w - 6, Math.max(32, origin.sx - 8));
+        for (let y = startY; y <= b.yMax + stepY * 0.01; y += stepY) {
+          if (Math.abs(y) < stepY * 0.1) continue;
+          const sy = h - (y - b.yMin) * b.scaleY;
+          if (sy < 14 || sy > h - 14) continue;
+          ctx.fillText(fmtNum(y), labelXPos, sy);
+        }
+
+        ctx.font = 'bold 12px sans-serif';
+        if (origin.sy >= 10 && origin.sy <= h - 10) {
+          ctx.textAlign = 'right';
+          ctx.fillText('x', w - 8, Math.max(14, origin.sy - 12));
+        }
+        if (origin.sx >= 10 && origin.sx <= w - 10) {
+          ctx.textAlign = 'left';
+          ctx.fillText('y', Math.min(w - 18, origin.sx + 8), 14);
+        }
+        ctx.restore();
+      }
+
+      function renderFrame(now) {
+        const { w, h } = resizeCanvas();
+        const b = getWorldBounds(w, h);
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        drawGridAndAxes(b, w, h);
+
+        const baseObj = BASE_FUNCTIONS.find((f) => f.id === state.baseId) || BASE_FUNCTIONS[0];
+        const mainFn = getDisplayedFn(now);
+
+        if (state.mode === 'game') {
+          const ch = CHALLENGES[state.challengeIdx];
+          drawCurve(ch.targetFn, b, w, h, {
+            color: theme.warning,
+            width: 11,
+            alpha: 0.14
+          });
+          drawCurve(ch.targetFn, b, w, h, {
+            color: theme.warning,
+            width: 2.5,
+            alpha: 0.92,
+            dash: [7, 5]
+          });
+        }
+
+        if (state.showGhost && state.blocks.some((bl) => !bl.muted)) {
+          drawCurve(baseObj.fn, b, w, h, {
+            color: theme.muted,
+            width: 1.75,
+            alpha: 0.5,
+            dash: [5, 5]
+          });
+        }
+
+        if (state.hoverBlockIdx !== null && state.blocks.length > 1) {
+          const beforeCompiled = compilePipeline(state.baseId, state.blocks, state.animTime, state.hoverBlockIdx);
+          const afterCompiled = compilePipeline(state.baseId, state.blocks, state.animTime, state.hoverBlockIdx + 1);
+          drawCurve(beforeCompiled.fn, b, w, h, {
+            color: theme.chart5,
+            width: 2,
+            alpha: 0.55,
+            dash: [4, 4]
+          });
+          drawCurve(afterCompiled.fn, b, w, h, {
+            color: theme.chart2,
+            width: 3,
+            alpha: 0.85
+          });
+        }
+
+        const mainColor = (state.mode === 'game' && state.justWonChallengeId === CHALLENGES[state.challengeIdx].id)
+          ? theme.success
+          : theme.primary;
+        drawCurve(mainFn, b, w, h, {
+          color: mainColor,
+          width: 3.2,
+          alpha: 1,
+          glow: theme.isLight ? 4 : 9
+        });
+
+        if (state.sonifyX !== null) {
+          const yS = mainFn(state.sonifyX);
+          const pS = worldToScreen(state.sonifyX, Number.isFinite(yS) ? yS : 0, b, w, h);
+          ctx.save();
+          ctx.strokeStyle = theme.chart5;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pS.sx, 0);
+          ctx.lineTo(pS.sx, h);
+          ctx.stroke();
+          if (Number.isFinite(yS)) {
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = theme.chart5;
+            ctx.beginPath();
+            ctx.arc(pS.sx, pS.sy, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        if (state.surferOn) {
+          const span = b.xMax - b.xMin;
+          const norm = (Math.sin(state.surferPhase) + 1) * 0.5;
+          const sxWorld = b.xMin + span * (0.08 + 0.84 * norm);
+          const syWorld = mainFn(sxWorld);
+          if (Number.isFinite(syWorld)) {
+            const pt = worldToScreen(sxWorld, syWorld, b, w, h);
+            ctx.save();
+            for (let k = 1; k <= 6; k++) {
+              const pPrevNorm = (Math.sin(state.surferPhase - k * 0.045) + 1) * 0.5;
+              const tx = b.xMin + span * (0.08 + 0.84 * pPrevNorm);
+              const ty = mainFn(tx);
+              if (Number.isFinite(ty)) {
+                const tp = worldToScreen(tx, ty, b, w, h);
+                ctx.fillStyle = theme.chart3;
+                ctx.globalAlpha = (1 - k / 7) * 0.45;
+                ctx.beginPath();
+                ctx.arc(tp.sx, tp.sy, 6.5 - k * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowColor = theme.chart3;
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = theme.chart3;
+            ctx.beginPath();
+            ctx.arc(pt.sx, pt.sy, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = theme.card;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        if (state.pointer.hoverWorldX !== null && !state.pointer.down) {
+          const px = state.pointer.hoverWorldX;
+          const yMain = mainFn(px);
+          const yBase = baseObj.fn(px);
+
+          if (Number.isFinite(yMain)) {
+            const pMain = worldToScreen(px, yMain, b, w, h);
+            ctx.save();
+
+            if (state.showGhost && Number.isFinite(yBase) && Math.abs(yMain - yBase) > 0.05) {
+              const pBase = worldToScreen(px, yBase, b, w, h);
+              ctx.strokeStyle = theme.muted;
+              ctx.globalAlpha = 0.65;
+              ctx.setLineDash([3, 3]);
+              ctx.lineWidth = 1.25;
+              ctx.beginPath();
+              ctx.moveTo(pBase.sx, pBase.sy);
+              ctx.lineTo(pMain.sx, pMain.sy);
+              ctx.stroke();
+
+              ctx.setLineDash([]);
+              ctx.fillStyle = theme.muted;
+              ctx.beginPath();
+              ctx.arc(pBase.sx, pBase.sy, 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = mainColor;
+            ctx.beginPath();
+            ctx.arc(pMain.sx, pMain.sy, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = theme.card;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+
+            el.probeReadout.textContent = `x = ${fmtNum(px)}  |  g(x) = ${fmtNum(yMain)}`;
+          } else {
+            el.probeReadout.textContent = `x = ${fmtNum(px)}  |  non definita`;
+          }
+        }
+
+        if (state.confetti.length > 0) {
+          ctx.save();
+          for (let i = state.confetti.length - 1; i >= 0; i--) {
+            const c = state.confetti[i];
+            c.x += c.vx * 0.016;
+            c.y += c.vy * 0.016;
+            c.vy += 420 * 0.016;
+            c.rot += c.vrot * 0.016;
+            c.life -= 0.014;
+            if (c.life <= 0) {
+              state.confetti.splice(i, 1);
+              continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, c.life * 1.4);
+            ctx.translate(c.x, c.y);
+            ctx.rotate(c.rot);
+            ctx.fillStyle = c.color;
+            ctx.fillRect(-c.size / 2, -c.size / 3, c.size, c.size * 0.65);
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+      }
+
+      let rafId = null;
+      let lastFrameTs = performance.now();
+
+      function tick(now) {
+        rafId = null;
+        const dt = Math.min(0.05, (now - lastFrameTs) / 1000);
+        lastFrameTs = now;
+
+        let needsMore = false;
+
+        if (state.playingAnim) {
+          state.animTime += dt;
+          if (state.blocks.some((b) => !b.muted && b.type === 'shiftX' && b.params.anim)) {
+            updateFormulaAndChallenge();
+          }
+          needsMore = true;
+        }
+
+        if (state.surferOn) {
+          state.surferPhase += dt * 1.15;
+          needsMore = true;
+        }
+
+        if (state.morph.active) {
+          needsMore = true;
+        }
+
+        if (state.confetti.length > 0) {
+          needsMore = true;
+        }
+
+        renderFrame(now);
+
+        if (needsMore) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function requestRender() {
+        if (!rafId) {
+          lastFrameTs = performance.now();
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      // ============================================================
+      // 15. CANVAS INTERACTIONS (PAN, ZOOM, PROBE)
+      // ============================================================
+      function getCanvasPoint(e) {
+        const rect = el.canvas.getBoundingClientRect();
+        return {
+          sx: e.clientX - rect.left,
+          sy: e.clientY - rect.top,
+          w: rect.width,
+          h: rect.height
+        };
+      }
+
+      el.canvas.addEventListener('pointerdown', (e) => {
+        el.canvas.setPointerCapture(e.pointerId);
+        const pt = getCanvasPoint(e);
+        state.pointer.down = true;
+        state.pointer.moved = false;
+        state.pointer.startX = pt.sx;
+        state.pointer.startY = pt.sy;
+        state.pointer.startCx = state.view.cx;
+        state.pointer.startCy = state.view.cy;
+      });
+
+      el.canvas.addEventListener('pointermove', (e) => {
+        const pt = getCanvasPoint(e);
+        const b = getWorldBounds(pt.w, pt.h);
+        if (state.pointer.down) {
+          const dxPx = pt.sx - state.pointer.startX;
+          const dyPx = pt.sy - state.pointer.startY;
+          if (Math.abs(dxPx) > 2 || Math.abs(dyPx) > 2) state.pointer.moved = true;
+          state.view.cx = state.pointer.startCx - dxPx / b.scaleX;
+          state.view.cy = state.pointer.startCy + dyPx / b.scaleY;
+          requestRender();
+        } else {
+          const world = screenToWorld(pt.sx, pt.sy, b, pt.w, pt.h);
+          state.pointer.hoverWorldX = world.wx;
+          requestRender();
+        }
+      });
+
+      const endPointer = () => {
+        state.pointer.down = false;
+      };
+      el.canvas.addEventListener('pointerup', endPointer);
+      el.canvas.addEventListener('pointercancel', endPointer);
+      el.canvas.addEventListener('pointerleave', () => {
+        state.pointer.down = false;
+        state.pointer.hoverWorldX = null;
+        el.probeReadout.textContent = 'Passa sul grafico per esplorare';
+        requestRender();
+      });
+
+      el.canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.12 : 0.89;
+        state.view.halfW = Math.min(35, Math.max(1.2, state.view.halfW * factor));
+        requestRender();
+      }, { passive: false });
+
+      window.addEventListener('resize', requestRender);
+
+      // ============================================================
+      // 16. BUTTON EVENT LISTENERS
+      // ============================================================
+      function togglePlayAnim(forceState) {
+        state.playingAnim = typeof forceState === 'boolean' ? forceState : !state.playingAnim;
+        if (state.playingAnim) {
+          const shiftBlock = state.blocks.find((b) => b.type === 'shiftX' && !b.muted);
+          if (shiftBlock && !shiftBlock.params.anim) {
+            shiftBlock.params.anim = true;
+            renderPipeline();
+          } else if (!shiftBlock) {
+            if (state.mode === 'sandbox') {
+              snapshotForMorph();
+              state.blocks.push({
+                uid: nextBlockUid++,
+                type: 'shiftX',
+                muted: false,
+                params: { h: 0, anim: true }
+              });
+              setInsight('Onda animata attivata! Aggiunto un blocco f(x + h) che scorre nel tempo.');
+              renderPipeline();
+              updateFormulaAndChallenge();
+            } else {
+              state.surferOn = true;
+              updateToolbarButtons();
+            }
+          }
+        }
+        updateToolbarButtons();
+        requestRender();
+      }
+
+      function updateToolbarButtons() {
+        el.playIcon.textContent = state.playingAnim ? '❚❚' : '▶';
+        el.btnPlayAnim.className = `px-2.5 py-1 rounded-md font-medium border transition cursor-pointer flex items-center gap-1 ${
+          state.playingAnim
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]'
+        }`;
+        el.btnSurfer.className = `px-2.5 py-1 rounded-md font-medium border transition cursor-pointer flex items-center gap-1 ${
+          state.surferOn
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]'
+        }`;
+        el.btnGhost.className = `px-2.5 py-1 rounded-md font-medium border transition cursor-pointer ${
+          state.showGhost
+            ? 'bg-[var(--secondary)] text-[var(--secondary-foreground)] border-[var(--border)]'
+            : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]'
+        }`;
+        el.btnPiGrid.className = `px-2.5 py-1 rounded-md font-medium border transition cursor-pointer ${
+          state.piGrid
+            ? 'bg-[var(--secondary)] text-[var(--secondary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+        }`;
+        el.legendGhost.classList.toggle('hidden', !state.showGhost);
+      }
+
+      el.btnModeSandbox.addEventListener('click', () => setMode('sandbox'));
+      el.btnModeGame.addEventListener('click', () => setMode('game'));
+      el.btnSurprise.addEventListener('click', loadSurpriseRecipe);
+
+      el.btnSound.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        el.btnSound.textContent = state.soundOn ? '🔊' : '🔇';
+        el.btnSound.setAttribute('aria-pressed', String(state.soundOn));
+        if (state.soundOn) playPop(520, 0.06);
+      });
+
+      el.btnReset.addEventListener('click', () => {
+        snapshotForMorph();
+        state.blocks = [];
+        state.playingAnim = false;
+        state.animTime = 0;
+        state.view = { cx: 0, cy: 0, halfW: state.mode === 'game' ? 6.5 : 7.5 };
+        playPop(300, 0.07);
+        setInsight('Tutto ripulito! Pronto per un nuovo esperimento.');
+        updateToolbarButtons();
+        renderPipeline();
+        updateFormulaAndChallenge();
+        requestRender();
+      });
+
+      el.btnSonify.addEventListener('click', () => {
+        if (!state.soundOn) {
+          state.soundOn = true;
+          el.btnSound.textContent = '🔊';
+        }
+        playCurveSonification();
+      });
+
+      el.btnPlayAnim.addEventListener('click', () => togglePlayAnim());
+      el.btnSurfer.addEventListener('click', () => {
+        state.surferOn = !state.surferOn;
+        playPop(state.surferOn ? 620 : 340, 0.06);
+        updateToolbarButtons();
+        requestRender();
+      });
+      el.btnGhost.addEventListener('click', () => {
+        state.showGhost = !state.showGhost;
+        updateToolbarButtons();
+        requestRender();
+      });
+      el.btnPiGrid.addEventListener('click', () => {
+        state.piGrid = !state.piGrid;
+        updateToolbarButtons();
+        requestRender();
+      });
+
+      el.btnZoomIn.addEventListener('click', () => {
+        state.view.halfW = Math.max(1.2, state.view.halfW * 0.78);
+        requestRender();
+      });
+      el.btnZoomOut.addEventListener('click', () => {
+        state.view.halfW = Math.min(35, state.view.halfW * 1.28);
+        requestRender();
+      });
+      el.btnZoomReset.addEventListener('click', () => {
+        state.view = { cx: 0, cy: 0, halfW: 7.5 };
+        requestRender();
+      });
+
+      el.btnChPrev.addEventListener('click', () => loadChallenge(state.challengeIdx - 1));
+      el.btnChNext.addEventListener('click', () => loadChallenge(state.challengeIdx + 1));
+      el.btnChNextWin.addEventListener('click', () => loadChallenge(state.challengeIdx + 1));
+      el.btnChHint.addEventListener('click', () => {
+        state.hintVisible = !state.hintVisible;
+        el.chHintBox.classList.toggle('hidden', !state.hintVisible);
+      });
+
+      el.catTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.activeCat = tab.dataset.cat;
+          renderPalette();
+        });
+      });
+
+      // ============================================================
+      // 17. INITIALIZATION
+      // ============================================================
+      initTheme();
+      renderBaseGrid();
+      renderRecipes();
+      renderPalette();
+      renderPipeline();
+      updateModeUI();
+      updateToolbarButtons();
+      updateFormulaAndChallenge();
+      requestRender();
+    })();
+  </script>
+</body>
+</html>
